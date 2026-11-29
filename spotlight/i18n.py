@@ -185,6 +185,9 @@ STRINGS = {
         "engine_api_key": "API Key (opcional p/ Ollama)",
         "engine_saved": "Motor guardado",
         "save_btn": "Guardar",
+        "engine_test_btn": "Testar Ligação",
+        "engine_test_ok": "Ligação OK ({n} modelos)",
+        "engine_test_fail": "Erro: {err}",
     },
     "en": {
         "placeholder": "Ask anything, / for AI, # for system...",
@@ -364,6 +367,9 @@ STRINGS = {
         "engine_api_key": "API Key (optional for Ollama)",
         "engine_saved": "Engine saved",
         "save_btn": "Save",
+        "engine_test_btn": "Test Connection",
+        "engine_test_ok": "Connection OK ({n} models)",
+        "engine_test_fail": "Error: {err}",
     },
 }
 
@@ -382,6 +388,10 @@ def update_config(**kwargs):
     data = get_config()
     data.update(kwargs)
     CONFIG_PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    try:
+        os.chmod(CONFIG_PATH, 0o600)
+    except OSError:
+        pass
 
 
 def get_lang() -> str:

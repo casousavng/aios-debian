@@ -1731,25 +1731,60 @@ def open_settings_dialog(spotlight):
     eng_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     eng_btns = {}
     api_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+    presets = [
+        ("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+        ("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.5-flash"),
+        ("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
+        ("Ollama", "http://127.0.0.1:11434/v1", "llama3.2"),
+    ]
     api_url_e = Gtk.Entry()
-    api_url_e.set_text(cfg_now.get("api_base") or "http://127.0.0.1:11434/v1")
+    api_url_e.set_text(cfg_now.get("api_base") or "https://api.groq.com/openai/v1")
     api_url_e.set_placeholder_text(t("engine_api_url"))
     api_mod_e = Gtk.Entry()
-    api_mod_e.set_text(cfg_now.get("api_model") or "llama3.2")
+    api_mod_e.set_text(cfg_now.get("api_model") or "llama-3.3-70b-versatile")
     api_mod_e.set_placeholder_text(t("engine_api_model"))
+    for pname, purl, pmod in presets:
+        pb = Gtk.Button(label=pname)
+        pb.get_style_context().add_class("reply-btn")
+        pb.connect("clicked", lambda _, u=purl, m=pmod: (api_url_e.set_text(u), api_mod_e.set_text(m)))
+        preset_row.pack_start(pb, True, True, 0)
     api_key_e = Gtk.Entry()
     api_key_e.set_visibility(False)
     api_key_e.set_placeholder_text(t("engine_api_key"))
+    api_test_b = Gtk.Button(label=t("engine_test_btn"))
     api_save_b = Gtk.Button(label=t("save_btn"))
+    api_status_lbl = Gtk.Label(label="", xalign=0)
+    api_status_lbl.get_style_context().add_class("muted")
     api_row_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
     api_row_top.pack_start(api_url_e, True, True, 0)
     api_row_top.pack_start(api_mod_e, False, False, 0)
     api_row_bot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
     api_row_bot.pack_start(api_key_e, True, True, 0)
+    api_row_bot.pack_start(api_test_b, False, False, 0)
     api_row_bot.pack_start(api_save_b, False, False, 0)
+    api_box.pack_start(preset_row, False, False, 0)
     api_box.pack_start(api_row_top, False, False, 0)
     api_box.pack_start(api_row_bot, False, False, 0)
+    api_box.pack_start(api_status_lbl, False, False, 0)
     api_box.set_no_show_all(True)
+
+    def _test_conn(_):
+        api_test_b.set_sensitive(False)
+        api_status_lbl.set_text("...")
+        body = {"api_base": api_url_e.get_text().strip(), "api_key": api_key_e.get_text().strip()}
+        def _w():
+            msg = ""
+            try:
+                req = urllib.request.Request(f"{API_BASE}/api/engine/test", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+                res = json.loads(urllib.request.urlopen(req, timeout=12).read().decode())
+                msg = t("engine_test_ok", n=res.get("count", 0)) if res.get("ok") else t("engine_test_fail", err=res.get("error", ""))
+            except Exception as e:
+                msg = t("engine_test_fail", err=str(e))
+            GLib.idle_add(lambda: (api_status_lbl.get_realized() and api_status_lbl.set_text(msg), api_test_b.get_realized() and api_test_b.set_sensitive(True), False)[2])
+        threading.Thread(target=_w, daemon=True).start()
+    api_test_b.connect("clicked", _test_conn)
 
     def _save_engine(eid):
         payload = {"engine": eid}

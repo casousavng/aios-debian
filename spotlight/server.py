@@ -29,6 +29,7 @@ from engines import (
     parse_opencode_stream_line,
     resolve_cli_binary,
     stream_openai_compatible,
+    test_openai_connection,
 )
 
 app = FastAPI()
@@ -471,7 +472,8 @@ def ask(req: PromptRequest):
 
     if agent_bin == "openai_api":
         try:
-            reply = "".join(stream_openai_compatible(req.prompt, eng_cfg)).strip() or "Concluído."
+            chunks = [ev["delta"] for ev in stream_openai_compatible(req.prompt, eng_cfg) if ev.get("delta")]
+            reply = "".join(chunks).strip() or "Concluído."
         except Exception as e:
             reply = f"Erro API: {e}"
     elif agent_bin:
@@ -563,19 +565,37 @@ def ask_stream(req: PromptRequest):
             return
 
         if agent_bin == "openai_api":
+            history_msgs = []
+            if req.chat_id and chat_file.exists():
+                parts = re.split(r"(?m)^### (Utilizador|AI-OS)\s*$", chat_file.read_text(encoding="utf-8", errors="ignore"))
+                i = 1
+                while i + 1 < len(parts):
+                    role = "user" if parts[i] == "Utilizador" else "assistant"
+                    txt = parts[i + 1].strip()
+                    if txt:
+                        history_msgs.append({"role": role, "content": txt})
+                    i += 2
+                history_msgs = history_msgs[-10:]
             with chat_file.open("a", encoding="utf-8") as f:
                 f.write(f"\n### Utilizador\n{req.prompt}\n")
+            sys_prompt = f"You are AI-OS assistant on Debian 13 (home={HOME}). Use tools (run_command, read_file, write_file, list_dir) for local tasks, Office files (openpyxl/python-docx/python-pptx), podman, and chromium."
             full_reply = []
+            used_tools = []
             try:
-                for delta in stream_openai_compatible(req.prompt, eng_cfg):
-                    full_reply.append(delta)
-                    yield json.dumps({"delta": delta, "done": False}) + "\n"
+                for ev in stream_openai_compatible(req.prompt, eng_cfg, history_msgs=history_msgs, system_prompt=sys_prompt):
+                    if ev.get("tool"):
+                        used_tools.append(ev["tool"])
+                    if ev.get("status"):
+                        yield json.dumps({"status": ev["status"], "done": False}) + "\n"
+                    if ev.get("delta"):
+                        full_reply.append(ev["delta"])
+                        yield json.dumps({"delta": ev["delta"], "done": False}) + "\n"
                 reply = "".join(full_reply).strip() or "Concluído."
             except Exception as e:
                 reply = f"Erro API: {e}"
             with chat_file.open("a", encoding="utf-8") as f:
                 f.write(f"\n### AI-OS\n{reply}\n")
-            _write_audit(req.prompt, ["openai_api"], "ok")
+            _write_audit(req.prompt, used_tools or ["openai_api"], "ok")
             yield json.dumps({"chat_id": chat_id, "reply": reply, "done": True}) + "\n"
             return
 
@@ -1097,6 +1117,17 @@ def api_set_engine(req: EngineConfigRequest):
         patch["api_key"] = req.api_key.strip()
     update_config(**patch)
     return {"ok": True, "engine": req.engine}
+
+
+class EngineTestRequest(BaseModel):
+    api_base: str
+    api_key: str = ""
+
+
+@app.post("/api/engine/test")
+def api_test_engine(req: EngineTestRequest):
+    key = req.api_key.strip() or get_engine_config().get("api_key", "")
+    return test_openai_connection(req.api_base, key)
 
 
 if __name__ == "__main__":

@@ -72,8 +72,19 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(engines.parse_agy_stream_line(agy_tool), {"status": "run_command", "tool": "run_command"})
         oc_ev = '{"type":"text","part":{"text":"Mundo"}}'
         self.assertEqual(engines.parse_opencode_stream_line(oc_ev), {"delta": "Mundo"})
-        self.assertEqual(engines.parse_openai_sse_line('data: {"choices":[{"delta":{"content":"Hi"}}]}'), "Hi")
+        self.assertEqual(engines.parse_openai_sse_line('data: {"choices":[{"delta":{"content":"Hi"}}]}'), {"content": "Hi"})
         self.assertIsNone(engines.parse_openai_sse_line("data: [DONE]"))
+
+    def test_api_presets_and_tools(self):
+        self.assertIn("groq", engines.API_PRESETS)
+        self.assertEqual(len(engines.TOOL_SCHEMAS), 4)
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            fp = f"{td}/hello.txt"
+            self.assertIn("OK:", engines.execute_tool("write_file", {"path": fp, "content": "abc"}))
+            self.assertEqual(engines.execute_tool("read_file", {"path": fp}), "abc")
+            self.assertIn("hello.txt", engines.execute_tool("list_dir", {"path": td}))
+            self.assertEqual(engines.execute_tool("run_command", {"command": "echo tool_ok"}), "tool_ok")
 
 
 if __name__ == "__main__":
