@@ -1130,6 +1130,39 @@ def api_test_engine(req: EngineTestRequest):
     return test_openai_connection(req.api_base, key)
 
 
+class CliManageRequest(BaseModel):
+    cli: str
+    action: str
+
+
+@app.post("/api/engine/cli")
+def api_manage_cli(req: CliManageRequest):
+    import shutil
+    if req.cli not in ("agy", "opencode") or req.action not in ("install", "uninstall"):
+        return {"ok": False, "error": "invalid request"}
+    env = os.environ.copy()
+    env["PATH"] = f"{HOME / '.local/bin'}:{HOME / '.opencode/bin'}:{env.get('PATH', '')}"
+    if req.action == "install":
+        if req.cli == "opencode":
+            r = subprocess.run(
+                ["bash", "-c", "curl -fsSL https://opencode.ai/install | bash"],
+                env=env, capture_output=True, text=True, timeout=180,
+            )
+            inst = detect_installed_engines(env)
+            return {"ok": r.returncode == 0 and inst.get("opencode", False), "installed": inst, "error": (r.stderr or r.stdout)[-240:] if r.returncode != 0 else ""}
+        inst = detect_installed_engines(env)
+        return {"ok": inst.get("agy", False), "installed": inst, "error": "" if inst.get("agy") else "Instala o binário AGY manualmente em ~/.local/bin/agy"}
+    # uninstall
+    if req.cli == "opencode":
+        shutil.rmtree(HOME / ".opencode", ignore_errors=True)
+        (HOME / ".local" / "bin" / "opencode").unlink(missing_ok=True)
+    elif req.cli == "agy":
+        (HOME / ".local" / "bin" / "agy").unlink(missing_ok=True)
+        subprocess.run(["sudo", "-n", "rm", "-f", "/usr/local/bin/agy"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    inst = detect_installed_engines(env)
+    return {"ok": True, "installed": inst}
+
+
 if __name__ == "__main__":
     _schedule_all_reminders()
     uvicorn.run(app, host="127.0.0.1", port=8765, log_level="warning")

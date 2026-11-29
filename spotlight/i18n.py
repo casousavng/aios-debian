@@ -188,6 +188,11 @@ STRINGS = {
         "engine_test_btn": "Testar Ligação",
         "engine_test_ok": "Ligação OK ({n} modelos)",
         "engine_test_fail": "Erro: {err}",
+        "cli_installed": "● Instalado",
+        "cli_missing": "○ Não instalado",
+        "cli_install": "Instalar",
+        "cli_uninstall": "Desinstalar",
+        "cli_working": "A processar...",
     },
     "en": {
         "placeholder": "Ask anything, / for AI, # for system...",
@@ -370,6 +375,11 @@ STRINGS = {
         "engine_test_btn": "Test Connection",
         "engine_test_ok": "Connection OK ({n} models)",
         "engine_test_fail": "Error: {err}",
+        "cli_installed": "● Installed",
+        "cli_missing": "○ Not installed",
+        "cli_install": "Install",
+        "cli_uninstall": "Uninstall",
+        "cli_working": "Working...",
     },
 }
 

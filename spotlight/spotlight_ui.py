@@ -1770,6 +1770,60 @@ def open_settings_dialog(spotlight):
     api_box.pack_start(api_status_lbl, False, False, 0)
     api_box.set_no_show_all(True)
 
+    cli_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    cli_status_lbl = Gtk.Label(label="", xalign=0)
+    cli_status_lbl.get_style_context().add_class("muted")
+    cli_act_b = Gtk.Button(label=t("cli_install"))
+    cli_act_b.get_style_context().add_class("reply-btn")
+    cli_row.pack_start(cli_status_lbl, True, True, 0)
+    cli_row.pack_end(cli_act_b, False, False, 0)
+    cli_row.set_no_show_all(True)
+    cli_state = {"engine": cur_eng, "installed": {"agy": True, "opencode": False}}
+
+    def _refresh_cli_ui():
+        eid = cli_state["engine"]
+        if eid == "openai_api":
+            cli_row.hide()
+            return
+        is_inst = cli_state["installed"].get(eid, False)
+        cli_status_lbl.set_text(f"{eid.upper()}: {t('cli_installed') if is_inst else t('cli_missing')}")
+        cli_act_b.set_label(t("cli_uninstall") if is_inst else t("cli_install"))
+        cli_act_b.set_sensitive(True)
+        cli_row.show_all()
+
+    def _fetch_cli_status():
+        try:
+            res = json.loads(urllib.request.urlopen(f"{API_BASE}/api/engine", timeout=3).read().decode())
+            cli_state["installed"] = res.get("installed", cli_state["installed"])
+            GLib.idle_add(lambda: (_refresh_cli_ui(), False)[1])
+        except Exception:
+            pass
+    threading.Thread(target=_fetch_cli_status, daemon=True).start()
+
+    def _on_cli_action(_):
+        eid = cli_state["engine"]
+        is_inst = cli_state["installed"].get(eid, False)
+        act = "uninstall" if is_inst else "install"
+        cli_act_b.set_sensitive(False)
+        cli_status_lbl.set_text(f"{eid.upper()}: {t('cli_working')}")
+        def _w():
+            err = ""
+            try:
+                req = urllib.request.Request(f"{API_BASE}/api/engine/cli", data=json.dumps({"cli": eid, "action": act}).encode(), headers={"Content-Type": "application/json"}, method="POST")
+                res = json.loads(urllib.request.urlopen(req, timeout=180).read().decode())
+                cli_state["installed"] = res.get("installed", cli_state["installed"])
+                err = res.get("error", "")
+            except Exception as e:
+                err = str(e)
+            def _done():
+                _refresh_cli_ui()
+                if err:
+                    cli_status_lbl.set_text(err[:60])
+                return False
+            GLib.idle_add(_done)
+        threading.Thread(target=_w, daemon=True).start()
+    cli_act_b.connect("clicked", _on_cli_action)
+
     def _test_conn(_):
         api_test_b.set_sensitive(False)
         api_status_lbl.set_text("...")
@@ -1812,6 +1866,7 @@ def open_settings_dialog(spotlight):
         if eid == cur_eng:
             eb.get_style_context().add_class("seg-btn-active")
         def _pick_eng(_, selected=eid):
+            cli_state["engine"] = selected
             for k, btn in eng_btns.items():
                 ctx = btn.get_style_context()
                 ctx.add_class("seg-btn-active") if k == selected else ctx.remove_class("seg-btn-active")
@@ -1819,6 +1874,7 @@ def open_settings_dialog(spotlight):
                 api_box.show_all()
             else:
                 api_box.hide()
+            _refresh_cli_ui()
             _save_engine(selected)
         eb.connect("clicked", _pick_eng)
         eng_btns[eid] = eb
@@ -1826,9 +1882,12 @@ def open_settings_dialog(spotlight):
 
     api_save_b.connect("clicked", lambda *_: (_save_engine("openai_api"), api_save_b.set_label(t("engine_saved"))))
     tab_ai.pack_start(eng_row, False, False, 0)
+    tab_ai.pack_start(cli_row, False, False, 0)
     tab_ai.pack_start(api_box, False, False, 0)
     if cur_eng == "openai_api":
         api_box.show_all()
+    else:
+        _refresh_cli_ui()
 
     tab_ai.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
 
