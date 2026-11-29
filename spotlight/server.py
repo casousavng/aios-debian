@@ -19,7 +19,17 @@ from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 import psutil
 import uvicorn
-from i18n import get_lang, is_dangerous_prompt, t
+from i18n import get_lang, is_dangerous_prompt, t, update_config
+from engines import (
+    SUPPORTED_ENGINES,
+    build_cli_command,
+    detect_installed_engines,
+    get_engine_config,
+    parse_agy_stream_line,
+    parse_opencode_stream_line,
+    resolve_cli_binary,
+    stream_openai_compatible,
+)
 
 app = FastAPI()
 BASE_DIR = Path("/opt/ai-os/spotlight")
@@ -451,31 +461,25 @@ def ask(req: PromptRequest):
     with chat_file.open("a", encoding="utf-8") as f:
         f.write(f"\n### Utilizador\n{req.prompt}\n")
 
-    # Deteta o agente CLI instalado (agy ou opencode), incluindo ~/.local/bin
     env = os.environ.copy()
     extra_bins = f"{HOME / '.local/bin'}:{HOME / '.opencode/bin'}"
     env["PATH"] = f"{extra_bins}:{env.get('PATH', '')}"
 
-    agent_bin = None
-    for candidate in ["agy", "opencode"]:
-        found = subprocess.run(
-            ["which", candidate], env=env, capture_output=True, text=True
-        )
-        if found.returncode == 0:
-            agent_bin = found.stdout.strip()
-            break
+    eng_cfg = get_engine_config()
+    eng_id = eng_cfg["engine"]
+    agent_bin = resolve_cli_binary(eng_id, env)
 
-    if agent_bin:
-        if Path(agent_bin).name == "opencode":
-            cmd = [agent_bin, "run", req.prompt]
-        elif prompt in ("/models", "/agents", "/mcp", "/help", "/changelog"):
+    if agent_bin == "openai_api":
+        try:
+            reply = "".join(stream_openai_compatible(req.prompt, eng_cfg)).strip() or "Concluído."
+        except Exception as e:
+            reply = f"Erro API: {e}"
+    elif agent_bin:
+        if eng_id != "opencode" and Path(agent_bin).name != "opencode" and prompt in ("/models", "/agents", "/mcp", "/help", "/changelog"):
             sub = prompt.lstrip("/")
             cmd = [agent_bin, sub, "list"] if sub == "mcp" else [agent_bin, sub]
         else:
-            cmd = [agent_bin, "--mode", "auto", "--dangerously-skip-permissions"]
-            if req.chat_id and prompt != "/usage":
-                cmd.append("--continue")
-            cmd.extend(["-p", req.prompt])
+            cmd = build_cli_command(eng_id, agent_bin, req.prompt, chat_id=req.chat_id, mode="auto", stream=False)
         proc = subprocess.run(cmd, cwd=str(HOME), env=env, capture_output=True, text=True)
         reply = proc.stdout.strip() or proc.stderr.strip() or "Concluído."
         if prompt == "/usage" and "\t" in reply:
@@ -548,12 +552,9 @@ def ask_stream(req: PromptRequest):
     extra_bins = f"{HOME / '.local/bin'}:{HOME / '.opencode/bin'}"
     env["PATH"] = f"{extra_bins}:{env.get('PATH', '')}"
 
-    agent_bin = None
-    for candidate in ["agy", "opencode"]:
-        found = subprocess.run(["which", candidate], env=env, capture_output=True, text=True)
-        if found.returncode == 0:
-            agent_bin = found.stdout.strip()
-            break
+    eng_cfg = get_engine_config()
+    eng_id = eng_cfg["engine"]
+    agent_bin = resolve_cli_binary(eng_id, env)
 
     def _stream():
         if not agent_bin:
@@ -561,7 +562,24 @@ def ask_stream(req: PromptRequest):
             yield json.dumps({"chat_id": chat_id, "reply": msg, "done": True}) + "\n"
             return
 
-        if Path(agent_bin).name == "opencode" or prompt.startswith(("/model ", "/mode ")) or prompt in ("/usage", "/models", "/agents", "/mcp", "/help", "/changelog", "/update"):
+        if agent_bin == "openai_api":
+            with chat_file.open("a", encoding="utf-8") as f:
+                f.write(f"\n### Utilizador\n{req.prompt}\n")
+            full_reply = []
+            try:
+                for delta in stream_openai_compatible(req.prompt, eng_cfg):
+                    full_reply.append(delta)
+                    yield json.dumps({"delta": delta, "done": False}) + "\n"
+                reply = "".join(full_reply).strip() or "Concluído."
+            except Exception as e:
+                reply = f"Erro API: {e}"
+            with chat_file.open("a", encoding="utf-8") as f:
+                f.write(f"\n### AI-OS\n{reply}\n")
+            _write_audit(req.prompt, ["openai_api"], "ok")
+            yield json.dumps({"chat_id": chat_id, "reply": reply, "done": True}) + "\n"
+            return
+
+        if prompt.startswith(("/model ", "/mode ")) or prompt in ("/usage", "/models", "/agents", "/mcp", "/help", "/changelog", "/update"):
             res = ask(req)
             yield json.dumps({"chat_id": res["chat_id"], "reply": res["reply"], "done": True}) + "\n"
             return
@@ -576,10 +594,8 @@ def ask_stream(req: PromptRequest):
                 cfg_mode = json.loads(s_file.read_text(encoding="utf-8")).get("agentMode", "auto")
         except Exception:
             pass
-        cmd = [agent_bin, "--mode", cfg_mode, "--dangerously-skip-permissions", "--output-format", "stream-json"]
-        if req.chat_id:
-            cmd.append("--continue")
-        cmd.extend(["-p", req.prompt])
+        is_opencode = eng_id == "opencode" or Path(agent_bin).name == "opencode"
+        cmd = build_cli_command(eng_id, agent_bin, req.prompt, chat_id=req.chat_id, mode=cfg_mode, stream=True)
 
         before_sched = {it.get("id") for it in _load_reminders()} | {it.get("id") for it in list_crons()}
         proc = subprocess.Popen(
@@ -589,31 +605,21 @@ def ask_stream(req: PromptRequest):
         full_reply = []
         final_text = ""
         used_tools = []
+        parser = parse_opencode_stream_line if is_opencode else parse_agy_stream_line
         try:
             for raw_line in proc.stdout:
-                raw_line = raw_line.strip()
-                if not raw_line:
+                parsed = parser(raw_line)
+                if not parsed:
                     continue
-                try:
-                    ev = json.loads(raw_line)
-                except Exception:
-                    continue
-                etype = ev.get("event")
-                if etype == "step_update":
-                    su = ev.get("step_update", {})
-                    stype = su.get("step_type", "")
-                    delta = su.get("text_delta")
-                    if delta:
-                        full_reply.append(delta)
-                        yield json.dumps({"delta": delta, "done": False}) + "\n"
-                    elif stype and stype not in ("user_input", "agent_response") and not full_reply:
-                        tool_name = su.get("tool_name") or stype
-                        used_tools.append(tool_name)
-                        yield json.dumps({"status": tool_name, "done": False}) + "\n"
-                    elif su.get("tool_name"):
-                        used_tools.append(su.get("tool_name"))
-                elif etype == "result":
-                    final_text = ev.get("result", {}).get("response", "").strip()
+                if parsed.get("tool"):
+                    used_tools.append(parsed["tool"])
+                if parsed.get("delta"):
+                    full_reply.append(parsed["delta"])
+                    yield json.dumps({"delta": parsed["delta"], "done": False}) + "\n"
+                elif parsed.get("status") and not full_reply:
+                    yield json.dumps({"status": parsed["status"], "done": False}) + "\n"
+                elif parsed.get("final") is not None:
+                    final_text = parsed["final"]
 
             rc = proc.wait()
         finally:
@@ -1055,6 +1061,42 @@ def delete_artifacts(req: ArtifactDeleteRequest):
         except OSError:
             pass
     return {"ok": True, "removed": removed}
+
+
+class EngineConfigRequest(BaseModel):
+    engine: str
+    api_base: str | None = None
+    api_model: str | None = None
+    api_key: str | None = None
+
+
+@app.get("/api/engine")
+def api_get_engine():
+    env = os.environ.copy()
+    env["PATH"] = f"{HOME / '.local/bin'}:{HOME / '.opencode/bin'}:{env.get('PATH', '')}"
+    cfg = get_engine_config()
+    return {
+        "engine": cfg["engine"],
+        "api_base": cfg["api_base"],
+        "api_model": cfg["api_model"],
+        "has_api_key": bool(cfg["api_key"]),
+        "installed": detect_installed_engines(env),
+    }
+
+
+@app.post("/api/engine")
+def api_set_engine(req: EngineConfigRequest):
+    if req.engine not in SUPPORTED_ENGINES:
+        return {"ok": False, "error": "unsupported engine"}
+    patch = {"ai_engine": req.engine}
+    if req.api_base is not None:
+        patch["api_base"] = req.api_base.strip()
+    if req.api_model is not None:
+        patch["api_model"] = req.api_model.strip()
+    if req.api_key is not None and req.api_key.strip():
+        patch["api_key"] = req.api_key.strip()
+    update_config(**patch)
+    return {"ok": True, "engine": req.engine}
 
 
 if __name__ == "__main__":

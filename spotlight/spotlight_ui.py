@@ -1718,6 +1718,85 @@ def open_settings_dialog(spotlight):
     pt = get_lang() == "pt"
     tab_ai = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
     tab_ai.set_border_width(14)
+
+    eng_hdr = Gtk.Label(label=t("engine_hdr"), xalign=0)
+    eng_hdr.get_style_context().add_class("pop-sub")
+    tab_ai.pack_start(eng_hdr, False, False, 0)
+
+    cfg_now = get_config()
+    cur_eng = cfg_now.get("ai_engine", "agy")
+    if cur_eng not in ("agy", "opencode", "openai_api"):
+        cur_eng = "agy"
+
+    eng_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    eng_btns = {}
+    api_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    api_url_e = Gtk.Entry()
+    api_url_e.set_text(cfg_now.get("api_base") or "http://127.0.0.1:11434/v1")
+    api_url_e.set_placeholder_text(t("engine_api_url"))
+    api_mod_e = Gtk.Entry()
+    api_mod_e.set_text(cfg_now.get("api_model") or "llama3.2")
+    api_mod_e.set_placeholder_text(t("engine_api_model"))
+    api_key_e = Gtk.Entry()
+    api_key_e.set_visibility(False)
+    api_key_e.set_placeholder_text(t("engine_api_key"))
+    api_save_b = Gtk.Button(label=t("save_btn"))
+    api_row_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    api_row_top.pack_start(api_url_e, True, True, 0)
+    api_row_top.pack_start(api_mod_e, False, False, 0)
+    api_row_bot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    api_row_bot.pack_start(api_key_e, True, True, 0)
+    api_row_bot.pack_start(api_save_b, False, False, 0)
+    api_box.pack_start(api_row_top, False, False, 0)
+    api_box.pack_start(api_row_bot, False, False, 0)
+    api_box.set_no_show_all(True)
+
+    def _save_engine(eid):
+        payload = {"engine": eid}
+        if eid == "openai_api":
+            payload.update({
+                "api_base": api_url_e.get_text().strip(),
+                "api_model": api_mod_e.get_text().strip(),
+                "api_key": api_key_e.get_text().strip(),
+            })
+        def _w():
+            try:
+                req = urllib.request.Request(
+                    f"{API_BASE}/api/engine",
+                    data=json.dumps(payload).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                urllib.request.urlopen(req, timeout=5).read()
+            except Exception:
+                pass
+        threading.Thread(target=_w, daemon=True).start()
+
+    for eid, elbl in (("agy", "AGY"), ("opencode", "OpenCode"), ("openai_api", "API / Ollama")):
+        eb = Gtk.Button(label=elbl)
+        if eid == cur_eng:
+            eb.get_style_context().add_class("seg-btn-active")
+        def _pick_eng(_, selected=eid):
+            for k, btn in eng_btns.items():
+                ctx = btn.get_style_context()
+                ctx.add_class("seg-btn-active") if k == selected else ctx.remove_class("seg-btn-active")
+            if selected == "openai_api":
+                api_box.show_all()
+            else:
+                api_box.hide()
+            _save_engine(selected)
+        eb.connect("clicked", _pick_eng)
+        eng_btns[eid] = eb
+        eng_row.pack_start(eb, True, True, 0)
+
+    api_save_b.connect("clicked", lambda *_: (_save_engine("openai_api"), api_save_b.set_label(t("engine_saved"))))
+    tab_ai.pack_start(eng_row, False, False, 0)
+    tab_ai.pack_start(api_box, False, False, 0)
+    if cur_eng == "openai_api":
+        api_box.show_all()
+
+    tab_ai.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
+
     cur_model, cur_mode = "", "auto"
     try:
         s_file = HOME / ".gemini" / "antigravity-cli" / "settings.json"

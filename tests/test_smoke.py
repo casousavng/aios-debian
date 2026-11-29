@@ -12,6 +12,7 @@ SPOTLIGHT = ROOT / "spotlight"
 sys.path.insert(0, str(SPOTLIGHT))
 
 import i18n  # noqa: E402
+import engines  # noqa: E402
 
 
 class SmokeTests(unittest.TestCase):
@@ -44,6 +45,35 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(i18n.human_cron("0 9 * * *", "pt"), "Todos os dias às 09:00")
         self.assertEqual(i18n.human_cron("*/5 * * * *", "pt"), "A cada 5 min")
         self.assertEqual(i18n.human_cron("30 14 * * 1-5", "en"), "Weekdays at 14:30")
+
+    def test_engine_defaults_to_agy(self):
+        cfg = engines.get_engine_config()
+        self.assertIn(cfg["engine"], engines.SUPPORTED_ENGINES)
+        self.assertEqual(engines.SUPPORTED_ENGINES[0], "agy")
+
+    def test_agy_cli_command_unchanged(self):
+        cmd_stream = engines.build_cli_command("agy", "/usr/local/bin/agy", "ola", chat_id="c1", mode="auto", stream=True)
+        self.assertEqual(
+            cmd_stream,
+            ["/usr/local/bin/agy", "--mode", "auto", "--dangerously-skip-permissions", "--output-format", "stream-json", "--continue", "-p", "ola"],
+        )
+        cmd_usage = engines.build_cli_command("agy", "/usr/local/bin/agy", "/usage", chat_id="c1", mode="auto", stream=False)
+        self.assertNotIn("--continue", cmd_usage)
+        self.assertEqual(cmd_usage, ["/usr/local/bin/agy", "--mode", "auto", "--dangerously-skip-permissions", "-p", "/usage"])
+
+    def test_opencode_cli_command(self):
+        cmd = engines.build_cli_command("opencode", "/usr/bin/opencode", "gera X", stream=True)
+        self.assertEqual(cmd, ["/usr/bin/opencode", "run", "--format", "json", "gera X"])
+
+    def test_stream_parsers(self):
+        agy_ev = '{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"Olá"}}'
+        self.assertEqual(engines.parse_agy_stream_line(agy_ev), {"delta": "Olá", "tool": None})
+        agy_tool = '{"event":"step_update","step_update":{"step_type":"tool_call","tool_name":"run_command"}}'
+        self.assertEqual(engines.parse_agy_stream_line(agy_tool), {"status": "run_command", "tool": "run_command"})
+        oc_ev = '{"type":"text","part":{"text":"Mundo"}}'
+        self.assertEqual(engines.parse_opencode_stream_line(oc_ev), {"delta": "Mundo"})
+        self.assertEqual(engines.parse_openai_sse_line('data: {"choices":[{"delta":{"content":"Hi"}}]}'), "Hi")
+        self.assertIsNone(engines.parse_openai_sse_line("data: [DONE]"))
 
 
 if __name__ == "__main__":

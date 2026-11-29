@@ -179,6 +179,12 @@ STRINGS = {
         "chats_mgr_title": "Conversas Guardadas",
         "chats_mgr_empty": "Sem conversas guardadas.",
         "settings_data_tab": "Dados",
+        "engine_hdr": "Motor AI",
+        "engine_api_url": "Endpoint URL",
+        "engine_api_model": "Modelo",
+        "engine_api_key": "API Key (opcional p/ Ollama)",
+        "engine_saved": "Motor guardado",
+        "save_btn": "Guardar",
     },
     "en": {
         "placeholder": "Ask anything, / for AI, # for system...",
@@ -352,6 +358,12 @@ STRINGS = {
         "chats_mgr_title": "Saved Conversations",
         "chats_mgr_empty": "No saved conversations.",
         "settings_data_tab": "Data",
+        "engine_hdr": "AI Engine",
+        "engine_api_url": "Endpoint URL",
+        "engine_api_model": "Model",
+        "engine_api_key": "API Key (optional for Ollama)",
+        "engine_saved": "Engine saved",
+        "save_btn": "Save",
     },
 }
 
