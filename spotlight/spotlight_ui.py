@@ -2818,7 +2818,8 @@ class SpotlightWindow(Gtk.Window):
         vadj.connect("changed", lambda a: self.mini_scroll.set_visible(a.get_upper() > a.get_page_size() + 2))
         top_row.pack_start(self.mini_scroll, False, False, 0)
 
-        self.mic_btn = Gtk.Button(label="🎙")
+        self.mic_btn = Gtk.Button()
+        self.mic_btn.set_image(Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.MENU))
         self.mic_btn.set_valign(Gtk.Align.CENTER)
         self.mic_btn.set_size_request(32, 28)
         self.mic_btn.get_style_context().add_class("send-arrow")
