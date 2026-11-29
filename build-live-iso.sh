@@ -37,6 +37,7 @@ mkdir -p config/package-lists config/includes.chroot/opt/ai-os/spotlight \
   config/includes.chroot/etc/skel/.config/openbox \
   config/includes.chroot/etc/skel/.config/dunst \
   config/includes.chroot/etc/skel/.config/gtk-3.0 \
+  config/includes.chroot/etc/skel/.themes/AI-OS-Glass/openbox-3 \
   config/includes.chroot/etc/skel/.config/systemd/user \
   config/includes.chroot/etc/xdg/openbox \
   config/includes.chroot/etc/xdg/dunst \
@@ -96,11 +97,14 @@ python3-fastapi
 python3-uvicorn
 python3-psutil
 python3-markdown
+python3-websockets
 python3-openpyxl
 python3-docx
 python3-pip
 gir1.2-gtk-3.0
 gir1.2-webkit2-4.1
+fonts-jetbrains-mono
+gpicview
 EOF
 
 echo "=== [3/4] Copying AI-OS files & skel defaults (zero credentials) ==="
@@ -117,6 +121,16 @@ cp "$REPO_DIR/config/picom.conf" config/includes.chroot/etc/skel/.config/picom.c
 cp "$REPO_DIR/config/dunstrc" config/includes.chroot/etc/skel/.config/dunst/dunstrc
 cp "$REPO_DIR/config/dunstrc" config/includes.chroot/etc/xdg/dunst/dunstrc
 cp "$REPO_DIR/config/gtk.css" config/includes.chroot/etc/skel/.config/gtk-3.0/gtk.css
+cp "$REPO_DIR/config/openbox/themerc" config/includes.chroot/etc/skel/.themes/AI-OS-Glass/openbox-3/themerc
+
+cat << 'EOF' > config/includes.chroot/etc/skel/.config/gtk-3.0/settings.ini
+[Settings]
+gtk-icon-theme-name=Papirus-Dark
+gtk-cursor-theme-name=Bibata-Modern-Classic
+gtk-cursor-theme-size=24
+gtk-font-name=Inter 10
+gtk-application-prefer-dark-theme=1
+EOF
 
 cat << 'EOF' > config/includes.chroot/etc/skel/.xinitrc
 #!/bin/sh
