@@ -26,6 +26,7 @@ lb config \
   --iso-volume "AIOS_DEBIAN_LIVE" \
   --apt-recommends false \
   --memtest none \
+  --chroot-squashfs-compression-type xz \
   --bootappend-live "boot=live components quiet splash username=aios hostname=aios"
 
 echo "=== [2/4] Configuring packages ==="

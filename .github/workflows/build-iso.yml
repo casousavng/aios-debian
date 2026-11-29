@@ -43,11 +43,25 @@ jobs:
             aios-debian-13-amd64-live.iso.sha256
           retention-days: 30
 
+      - name: Split ISO into <2 GiB parts for GitHub Release (asset limit)
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+        run: |
+          mkdir -p release
+          split -b 1900M -d -a 2 aios-debian-13-amd64-live.iso release/aios-debian-13-amd64-live.iso.part
+          cp aios-debian-13-amd64-live.iso.sha256 release/
+          cat > release/JOIN.txt <<'EOF'
+          Reassemble the ISO (Linux/macOS):
+            cat aios-debian-13-amd64-live.iso.part* > aios-debian-13-amd64-live.iso
+            shasum -a 256 -c aios-debian-13-amd64-live.iso.sha256
+          Windows (cmd):
+            copy /b aios-debian-13-amd64-live.iso.part00+aios-debian-13-amd64-live.iso.part01 aios-debian-13-amd64-live.iso
+          EOF
+          ls -lh release
+
       - name: Publish to GitHub Release (when tagged)
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
           files: |
-            aios-debian-13-amd64-live.iso
-            aios-debian-13-amd64-live.iso.sha256
+            release/*
