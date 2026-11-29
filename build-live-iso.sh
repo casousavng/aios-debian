@@ -27,7 +27,7 @@ lb config \
   --apt-recommends false \
   --memtest none \
   --chroot-squashfs-compression-type xz \
-  --bootappend-live "boot=live components quiet splash username=aios hostname=aios"
+  --bootappend-live "boot=live components username=aios hostname=aios"
 
 echo "=== [2/4] Configuring packages ==="
 mkdir -p config/package-lists config/includes.chroot/opt/ai-os/spotlight \
