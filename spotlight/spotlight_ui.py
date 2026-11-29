@@ -1861,20 +1861,48 @@ def open_settings_dialog(spotlight):
                 pass
         threading.Thread(target=_w, daemon=True).start()
 
+    agy_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    agy_box.set_no_show_all(True)
+    opencode_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    opencode_box.set_no_show_all(True)
+    oc_lbl = Gtk.Label(
+        label="OpenCode suporta Groq, OpenRouter, OpenAI, Anthropic e Ollama.\nConfigura credenciais no terminal após instalar."
+        if pt else
+        "OpenCode supports Groq, OpenRouter, OpenAI, Anthropic & Ollama.\nConfigure credentials in terminal after installing.",
+        xalign=0,
+    )
+    oc_lbl.set_line_wrap(True)
+    oc_lbl.get_style_context().add_class("muted")
+    oc_cfg_b = Gtk.Button(label="Configurar OpenCode (Terminal)" if pt else "Configure OpenCode (Terminal)")
+    oc_cfg_b.connect("clicked", lambda *_: subprocess.Popen(["xterm", "-e", "bash", "-lc", "export PATH=\"$HOME/.opencode/bin:$PATH\"; opencode auth login || opencode; echo ''; read -p 'Enter...'"]))
+    opencode_box.pack_start(oc_lbl, False, False, 0)
+    opencode_box.pack_start(oc_cfg_b, False, False, 0)
+
+    def _sync_engine_panels(selected):
+        cli_state["engine"] = selected
+        for k, btn in eng_btns.items():
+            ctx = btn.get_style_context()
+            ctx.add_class("seg-btn-active") if k == selected else ctx.remove_class("seg-btn-active")
+        if selected == "agy":
+            agy_box.show_all()
+            opencode_box.hide()
+            api_box.hide()
+            _refresh_cli_ui()
+        elif selected == "opencode":
+            agy_box.hide()
+            opencode_box.show_all()
+            api_box.hide()
+            _refresh_cli_ui()
+        else:
+            agy_box.hide()
+            opencode_box.hide()
+            cli_row.hide()
+            api_box.show_all()
+
     for eid, elbl in (("agy", "AGY"), ("opencode", "OpenCode"), ("openai_api", "API / Ollama")):
         eb = Gtk.Button(label=elbl)
-        if eid == cur_eng:
-            eb.get_style_context().add_class("seg-btn-active")
         def _pick_eng(_, selected=eid):
-            cli_state["engine"] = selected
-            for k, btn in eng_btns.items():
-                ctx = btn.get_style_context()
-                ctx.add_class("seg-btn-active") if k == selected else ctx.remove_class("seg-btn-active")
-            if selected == "openai_api":
-                api_box.show_all()
-            else:
-                api_box.hide()
-            _refresh_cli_ui()
+            _sync_engine_panels(selected)
             _save_engine(selected)
         eb.connect("clicked", _pick_eng)
         eng_btns[eid] = eb
@@ -1883,13 +1911,10 @@ def open_settings_dialog(spotlight):
     api_save_b.connect("clicked", lambda *_: (_save_engine("openai_api"), api_save_b.set_label(t("engine_saved"))))
     tab_ai.pack_start(eng_row, False, False, 0)
     tab_ai.pack_start(cli_row, False, False, 0)
-    tab_ai.pack_start(api_box, False, False, 0)
-    if cur_eng == "openai_api":
-        api_box.show_all()
-    else:
-        _refresh_cli_ui()
-
     tab_ai.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
+    tab_ai.pack_start(api_box, False, False, 0)
+    tab_ai.pack_start(opencode_box, False, False, 0)
+    tab_ai.pack_start(agy_box, False, False, 0)
 
     cur_model, cur_mode = "", "auto"
     try:
@@ -1902,9 +1927,9 @@ def open_settings_dialog(spotlight):
         pass
     prof_hdr = Gtk.Label(label="Modelo & Perfil" if pt else "Model & Profile", xalign=0)
     prof_hdr.get_style_context().add_class("pop-sub")
-    tab_ai.pack_start(prof_hdr, False, False, 0)
+    agy_box.pack_start(prof_hdr, False, False, 0)
     model_lbl = Gtk.Label(label=f"{cur_model or 'AI-OS'} ({cur_mode})", xalign=0)
-    tab_ai.pack_start(model_lbl, False, False, 0)
+    agy_box.pack_start(model_lbl, False, False, 0)
 
     prof_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     for key in ("fast", "deep", "plan"):
@@ -1926,12 +1951,12 @@ def open_settings_dialog(spotlight):
             threading.Thread(target=_w, daemon=True).start()
         b.connect("clicked", _set_prof)
         prof_row.pack_start(b, True, True, 0)
-    tab_ai.pack_start(prof_row, False, False, 0)
+    agy_box.pack_start(prof_row, False, False, 0)
 
-    tab_ai.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
+    agy_box.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
     auth_hdr = Gtk.Label(label="Conta & Consumo" if pt else "Account & Usage", xalign=0)
     auth_hdr.get_style_context().add_class("pop-sub")
-    tab_ai.pack_start(auth_hdr, False, False, 0)
+    agy_box.pack_start(auth_hdr, False, False, 0)
 
     auth_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     login_b = Gtk.Button(label="Iniciar Sessão" if pt else "Sign In")
@@ -1943,7 +1968,8 @@ def open_settings_dialog(spotlight):
     auth_row.pack_start(login_b, True, True, 0)
     auth_row.pack_start(logout_b, True, True, 0)
     auth_row.pack_start(usage_b, True, True, 0)
-    tab_ai.pack_start(auth_row, False, False, 0)
+    agy_box.pack_start(auth_row, False, False, 0)
+    _sync_engine_panels(cur_eng)
     nb.append_page(tab_ai, Gtk.Label(label=t("settings_ai")))
 
     # Tab 2: Chat & Language
