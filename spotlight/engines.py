@@ -236,7 +236,7 @@ def parse_openai_sse_line(raw_line: str) -> dict | None:
 
 def test_openai_connection(api_base: str, api_key: str = "") -> dict:
     url = f"{api_base.rstrip('/')}/models"
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "User-Agent": "AI-OS/1.0"}
     if api_key.strip():
         headers["Authorization"] = f"Bearer {api_key.strip()}"
     req = urllib.request.Request(url, headers=headers, method="GET")
@@ -258,7 +258,7 @@ def stream_openai_compatible(
 ):
     base = cfg["api_base"].rstrip("/")
     url = f"{base}/chat/completions"
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "User-Agent": "AI-OS/1.0"}
     if cfg.get("api_key"):
         headers["Authorization"] = f"Bearer {cfg['api_key']}"
 
