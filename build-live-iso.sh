@@ -27,7 +27,7 @@ lb config \
   --apt-recommends false \
   --memtest none \
   --chroot-squashfs-compression-type xz \
-  --bootappend-live "boot=live components username=aios hostname=aios"
+  --bootappend-live "boot=live components quiet loglevel=3 username=aios hostname=aios"
 
 echo "=== [2/4] Configuring packages ==="
 mkdir -p config/package-lists config/includes.chroot/opt/ai-os/spotlight \
@@ -85,7 +85,13 @@ earlyoom
 ufw
 python3
 python3-gi
+python3-gi-cairo
 python3-cairo
+libinput-tools
+gvfs
+udisks2
+fonts-inter
+bibata-cursor-theme
 python3-fastapi
 python3-uvicorn
 python3-psutil
