@@ -1968,6 +1968,90 @@ def open_settings_dialog(spotlight):
     agy_box.pack_start(auth_row, False, False, 0)
     nb.append_page(tab_ai, Gtk.Label(label=t("settings_ai")))
 
+    # Tab 2: Voice / STT
+    tab_stt = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    tab_stt.set_border_width(14)
+    stt_hdr = Gtk.Label(label=t("stt_mode_hdr"), xalign=0)
+    stt_hdr.get_style_context().add_class("pop-sub")
+    tab_stt.pack_start(stt_hdr, False, False, 0)
+    stt_mode_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    stt_btns = {}
+    cur_stt_mode = cfg_now.get("stt_mode", "api")
+    if cur_stt_mode not in ("api", "local"):
+        cur_stt_mode = "api"
+    stt_api_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    stt_preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    stt_url_e = Gtk.Entry()
+    stt_url_e.set_text(cfg_now.get("stt_api_base") or "https://api.groq.com/openai/v1")
+    stt_url_e.set_placeholder_text(t("engine_api_url"))
+    stt_mod_e = Gtk.Entry()
+    stt_mod_e.set_text(cfg_now.get("stt_api_model") or "whisper-large-v3-turbo")
+    stt_mod_e.set_placeholder_text(t("engine_api_model"))
+    for sp_lbl, sp_url, sp_mod in (("Groq Whisper", "https://api.groq.com/openai/v1", "whisper-large-v3-turbo"), ("OpenAI Whisper", "https://api.openai.com/v1", "whisper-1")):
+        sp_b = Gtk.Button(label=sp_lbl)
+        sp_b.get_style_context().add_class("reply-btn")
+        sp_b.connect("clicked", lambda _, u=sp_url, m=sp_mod: (stt_url_e.set_text(u), stt_mod_e.set_text(m)))
+        stt_preset_row.pack_start(sp_b, True, True, 0)
+    stt_key_e = Gtk.Entry()
+    stt_key_e.set_visibility(False)
+    stt_key_e.set_placeholder_text(t("stt_api_key_ph"))
+    stt_save_b = Gtk.Button(label=t("save_btn"))
+    stt_top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    stt_top.pack_start(stt_url_e, True, True, 0)
+    stt_top.pack_start(stt_mod_e, False, False, 0)
+    stt_bot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    stt_bot.pack_start(stt_key_e, True, True, 0)
+    stt_bot.pack_start(stt_save_b, False, False, 0)
+    stt_api_box.pack_start(stt_preset_row, False, False, 0)
+    stt_api_box.pack_start(stt_top, False, False, 0)
+    stt_api_box.pack_start(stt_bot, False, False, 0)
+
+    stt_local_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+    stt_local_status = Gtk.Label(label=t("stt_local_hint"), xalign=0)
+    stt_local_status.set_line_wrap(True)
+    stt_local_status.get_style_context().add_class("muted")
+    stt_local_box.pack_start(stt_local_status, False, False, 0)
+
+    def _save_stt(smode):
+        body = {"stt_mode": smode}
+        if smode == "api":
+            body.update({
+                "stt_api_base": stt_url_e.get_text().strip(),
+                "stt_api_model": stt_mod_e.get_text().strip(),
+                "stt_api_key": stt_key_e.get_text().strip(),
+            })
+        def _w():
+            try:
+                req = urllib.request.Request(f"{API_BASE}/api/stt/config", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
+                urllib.request.urlopen(req, timeout=5).read()
+            except Exception:
+                pass
+        threading.Thread(target=_w, daemon=True).start()
+
+    def _sync_stt_panels(smode):
+        for k, btn in stt_btns.items():
+            ctx = btn.get_style_context()
+            ctx.add_class("seg-btn-active") if k == smode else ctx.remove_class("seg-btn-active")
+        if smode == "api":
+            stt_api_box.show()
+            stt_local_box.hide()
+        else:
+            stt_api_box.hide()
+            stt_local_box.show()
+        dlg.resize(480, 1)
+
+    for sm, slbl in (("api", t("stt_api_mode")), ("local", t("stt_local_mode"))):
+        sb = Gtk.Button(label=slbl)
+        sb.connect("clicked", lambda _, m=sm: (_sync_stt_panels(m), _save_stt(m)))
+        stt_btns[sm] = sb
+        stt_mode_row.pack_start(sb, True, True, 0)
+    stt_save_b.connect("clicked", lambda *_: (_save_stt("api"), stt_save_b.set_label(t("engine_saved"))))
+    tab_stt.pack_start(stt_mode_row, False, False, 0)
+    tab_stt.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
+    tab_stt.pack_start(stt_api_box, False, False, 0)
+    tab_stt.pack_start(stt_local_box, False, False, 0)
+    nb.append_page(tab_stt, Gtk.Label(label=t("settings_stt_tab")))
+
     # Tab 2: Chat & Language
     tab_ui = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
     tab_ui.set_border_width(14)
@@ -2157,6 +2241,7 @@ def open_settings_dialog(spotlight):
     dlg.connect("destroy", lambda *_: (setattr(spotlight, "_settings_dlg", None), setattr(spotlight, "_on_settings_font", None)))
     dlg.show_all()
     _sync_engine_panels(cur_eng)
+    _sync_stt_panels(cur_stt_mode)
     dlg.present()
 
 
@@ -2732,6 +2817,16 @@ class SpotlightWindow(Gtk.Window):
         self.mini_scroll.set_no_show_all(True)
         vadj.connect("changed", lambda a: self.mini_scroll.set_visible(a.get_upper() > a.get_page_size() + 2))
         top_row.pack_start(self.mini_scroll, False, False, 0)
+
+        self.mic_btn = Gtk.Button(label="🎙")
+        self.mic_btn.set_valign(Gtk.Align.CENTER)
+        self.mic_btn.set_size_request(32, 28)
+        self.mic_btn.get_style_context().add_class("send-arrow")
+        self.mic_btn.set_can_focus(False)
+        self.mic_btn.set_tooltip_text(t("stt_mic_tip"))
+        self._stt_recording = False
+        self.mic_btn.connect("clicked", self.toggle_voice_input)
+        top_row.pack_start(self.mic_btn, False, False, 0)
 
         self.send_btn = Gtk.Button(label="→")
         self.send_btn.set_valign(Gtk.Align.CENTER)
@@ -4326,6 +4421,48 @@ class SpotlightWindow(Gtk.Window):
     def on_row_activated(self, _, row):
         if row and self.results:
             self.execute_item(self.results[row.get_index()])
+
+    def toggle_voice_input(self, *_):
+        if not getattr(self, "_stt_recording", False):
+            self._stt_recording = True
+            self.mic_btn.get_style_context().add_class("seg-btn-active")
+            self.placeholder_lbl.set_text(t("stt_listening"))
+            def _start():
+                try:
+                    req = urllib.request.Request(f"{API_BASE}/api/stt/record/start", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                    res = json.loads(urllib.request.urlopen(req, timeout=5).read().decode())
+                    if not res.get("ok"):
+                        GLib.idle_add(lambda: (setattr(self, "_stt_recording", False), self.mic_btn.get_style_context().remove_class("seg-btn-active"), self._flash_placeholder(res.get("error", "Mic error"), 2500), False)[3])
+                except Exception as e:
+                    GLib.idle_add(lambda: (setattr(self, "_stt_recording", False), self.mic_btn.get_style_context().remove_class("seg-btn-active"), self._flash_placeholder(str(e), 2500), False)[3])
+            threading.Thread(target=_start, daemon=True).start()
+        else:
+            self._stt_recording = False
+            self.mic_btn.get_style_context().remove_class("seg-btn-active")
+            self.placeholder_lbl.set_text(t("stt_transcribing"))
+            def _stop():
+                txt, err = "", ""
+                try:
+                    req = urllib.request.Request(f"{API_BASE}/api/stt/record/stop", data=b"{}", headers={"Content-Type": "application/json"}, method="POST")
+                    res = json.loads(urllib.request.urlopen(req, timeout=45).read().decode())
+                    if res.get("ok"):
+                        txt = res.get("text", "")
+                    else:
+                        err = res.get("error", "STT error")
+                except Exception as e:
+                    err = str(e)
+                def _apply():
+                    self.placeholder_lbl.set_text(t("placeholder"))
+                    if txt:
+                        cur = self.get_query_text()
+                        sep = " " if cur and not cur.endswith((" ", "\n")) else ""
+                        self.entry_buf.insert_at_cursor(sep + txt)
+                        self.entry.grab_focus()
+                    elif err:
+                        self._flash_placeholder(err[:55], 3000)
+                    return False
+                GLib.idle_add(_apply)
+            threading.Thread(target=_stop, daemon=True).start()
 
     def _pulse_star(self):
         if self.get_visible() and hasattr(self, "star_btn"):

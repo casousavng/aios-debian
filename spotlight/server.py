@@ -31,6 +31,7 @@ from engines import (
     stream_openai_compatible,
     test_openai_connection,
 )
+from stt import detect_stt_status, get_stt_config, transcribe_audio
 
 app = FastAPI()
 BASE_DIR = Path("/opt/ai-os/spotlight")
@@ -1161,6 +1162,81 @@ def api_manage_cli(req: CliManageRequest):
         subprocess.run(["sudo", "-n", "rm", "-f", "/usr/local/bin/agy"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     inst = detect_installed_engines(env)
     return {"ok": True, "installed": inst}
+
+
+_STT_STATE = {"proc": None, "wav": "/tmp/aios-stt.wav"}
+
+
+@app.get("/api/stt/config")
+def api_get_stt():
+    cfg = get_stt_config()
+    st = detect_stt_status()
+    return {
+        "stt_mode": cfg["stt_mode"],
+        "stt_api_base": cfg["stt_api_base"],
+        "stt_api_model": cfg["stt_api_model"],
+        "has_stt_key": bool(cfg["stt_api_key"]),
+        "status": st,
+    }
+
+
+class SttConfigRequest(BaseModel):
+    stt_mode: str
+    stt_api_base: str | None = None
+    stt_api_model: str | None = None
+    stt_api_key: str | None = None
+
+
+@app.post("/api/stt/config")
+def api_set_stt(req: SttConfigRequest):
+    if req.stt_mode not in ("api", "local"):
+        return {"ok": False, "error": "invalid stt_mode"}
+    patch = {"stt_mode": req.stt_mode}
+    if req.stt_api_base is not None:
+        patch["stt_api_base"] = req.stt_api_base.strip()
+    if req.stt_api_model is not None:
+        patch["stt_api_model"] = req.stt_api_model.strip()
+    if req.stt_api_key is not None and req.stt_api_key.strip():
+        patch["stt_api_key"] = req.stt_api_key.strip()
+    update_config(**patch)
+    return {"ok": True}
+
+
+@app.post("/api/stt/record/start")
+def api_stt_start():
+    import shutil
+    old = _STT_STATE.get("proc")
+    if old and old.poll() is None:
+        old.terminate()
+    wav = _STT_STATE["wav"]
+    Path(wav).unlink(missing_ok=True)
+    rec = shutil.which("pw-record")
+    if rec:
+        cmd = [rec, "--rate=16000", "--channels=1", "--format=s16", wav]
+    else:
+        pa = shutil.which("parecord")
+        if not pa:
+            return {"ok": False, "error": "no audio recorder (pw-record/parecord)"}
+        cmd = [pa, "--rate=16000", "--channels=1", "--format=s16le", "--file-format=wav", wav]
+    _STT_STATE["proc"] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"ok": True}
+
+
+@app.post("/api/stt/record/stop")
+def api_stt_stop():
+    import signal
+    proc = _STT_STATE.get("proc")
+    _STT_STATE["proc"] = None
+    if proc and proc.poll() is None:
+        proc.send_signal(signal.SIGINT)
+        try:
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
+    wav = _STT_STATE["wav"]
+    res = transcribe_audio(wav)
+    Path(wav).unlink(missing_ok=True)
+    return res
 
 
 if __name__ == "__main__":

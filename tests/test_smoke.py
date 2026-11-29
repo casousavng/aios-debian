@@ -13,6 +13,7 @@ sys.path.insert(0, str(SPOTLIGHT))
 
 import i18n  # noqa: E402
 import engines  # noqa: E402
+import stt  # noqa: E402
 
 
 class SmokeTests(unittest.TestCase):
@@ -85,6 +86,15 @@ class SmokeTests(unittest.TestCase):
             self.assertEqual(engines.execute_tool("read_file", {"path": fp}), "abc")
             self.assertIn("hello.txt", engines.execute_tool("list_dir", {"path": td}))
             self.assertEqual(engines.execute_tool("run_command", {"command": "echo tool_ok"}), "tool_ok")
+
+    def test_stt_defaults_and_multipart(self):
+        cfg = stt.get_stt_config()
+        self.assertIn(cfg["stt_mode"], ("api", "local"))
+        self.assertEqual(cfg["stt_api_model"], stt.DEFAULT_STT_MODEL)
+        body, ctype = stt.build_multipart_whisper(b"RIFFtest", "voice.wav", "whisper-large-v3-turbo", "pt")
+        self.assertIn("multipart/form-data; boundary=", ctype)
+        self.assertIn(b'name="model"', body)
+        self.assertIn(b'filename="voice.wav"', body)
 
 
 if __name__ == "__main__":
