@@ -1768,7 +1768,6 @@ def open_settings_dialog(spotlight):
     api_box.pack_start(api_row_top, False, False, 0)
     api_box.pack_start(api_row_bot, False, False, 0)
     api_box.pack_start(api_status_lbl, False, False, 0)
-    api_box.set_no_show_all(True)
 
     cli_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     cli_status_lbl = Gtk.Label(label="", xalign=0)
@@ -1777,7 +1776,6 @@ def open_settings_dialog(spotlight):
     cli_act_b.get_style_context().add_class("reply-btn")
     cli_row.pack_start(cli_status_lbl, True, True, 0)
     cli_row.pack_end(cli_act_b, False, False, 0)
-    cli_row.set_no_show_all(True)
     cli_state = {"engine": cur_eng, "installed": {"agy": True, "opencode": False}}
 
     def _refresh_cli_ui():
@@ -1789,7 +1787,7 @@ def open_settings_dialog(spotlight):
         cli_status_lbl.set_text(f"{eid.upper()}: {t('cli_installed') if is_inst else t('cli_missing')}")
         cli_act_b.set_label(t("cli_uninstall") if is_inst else t("cli_install"))
         cli_act_b.set_sensitive(True)
-        cli_row.show_all()
+        cli_row.show()
 
     def _fetch_cli_status():
         try:
@@ -1862,9 +1860,7 @@ def open_settings_dialog(spotlight):
         threading.Thread(target=_w, daemon=True).start()
 
     agy_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-    agy_box.set_no_show_all(True)
     opencode_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-    opencode_box.set_no_show_all(True)
     oc_lbl = Gtk.Label(
         label="OpenCode suporta Groq, OpenRouter, OpenAI, Anthropic e Ollama.\nConfigura credenciais no terminal após instalar."
         if pt else
@@ -1884,20 +1880,20 @@ def open_settings_dialog(spotlight):
             ctx = btn.get_style_context()
             ctx.add_class("seg-btn-active") if k == selected else ctx.remove_class("seg-btn-active")
         if selected == "agy":
-            agy_box.show_all()
+            agy_box.show()
             opencode_box.hide()
             api_box.hide()
             _refresh_cli_ui()
         elif selected == "opencode":
             agy_box.hide()
-            opencode_box.show_all()
+            opencode_box.show()
             api_box.hide()
             _refresh_cli_ui()
         else:
             agy_box.hide()
             opencode_box.hide()
             cli_row.hide()
-            api_box.show_all()
+            api_box.show()
 
     for eid, elbl in (("agy", "AGY"), ("opencode", "OpenCode"), ("openai_api", "API / Ollama")):
         eb = Gtk.Button(label=elbl)
@@ -1969,7 +1965,6 @@ def open_settings_dialog(spotlight):
     auth_row.pack_start(logout_b, True, True, 0)
     auth_row.pack_start(usage_b, True, True, 0)
     agy_box.pack_start(auth_row, False, False, 0)
-    _sync_engine_panels(cur_eng)
     nb.append_page(tab_ai, Gtk.Label(label=t("settings_ai")))
 
     # Tab 2: Chat & Language
@@ -2160,6 +2155,7 @@ def open_settings_dialog(spotlight):
     dlg.connect("delete-event", _close_dlg)
     dlg.connect("destroy", lambda *_: (setattr(spotlight, "_settings_dlg", None), setattr(spotlight, "_on_settings_font", None)))
     dlg.show_all()
+    _sync_engine_panels(cur_eng)
     dlg.present()
 
 
