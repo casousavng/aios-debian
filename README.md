@@ -48,6 +48,26 @@ Cada componente deste sistema foi escolhido para maximizar **agilidade, previsib
 | **UI Nativa (`spotlight_ui.py`)** | **82.8 MB** RSS | GTK3 + WebKit2GTK (TopBar + Popovers + Spotlight) sem overhead de Electron |
 | **Sessão Desktop (`openbox` + `picom` + `dunst` + `nemo-desktop`)** | **78.4 MB** RSS | `17.2 MB` + `4.8 MB` + `10.3 MB` + `46.1 MB` combinados |
 
+#### AI-OS vs Outros Sistemas com IA
+
+> Valores do AI-OS **medidos** na VM de teste. Valores dos restantes são **requisitos oficiais mínimos para as funções de IA** ou estimativas de terceiros (marcadas com `~`) — servem de ordem de grandeza, não de benchmark.
+
+| | **AI-OS Debian** | **Omarchy** | **Windows 11 Copilot+** | **macOS (Apple Intelligence)** | **ChromeOS (Gemini)** |
+|---|---|---|---|---|---|
+| **Base** | Debian 13 stable | Arch (rolling) | Windows | macOS | ChromeOS |
+| **Código aberto** | Sim | Sim | Não | Não | Parcial |
+| **RAM mínima p/ IA** | **~0,5 GB** (439 MB idle) | `~1,2–1,8 GB` idle | 16 GB | 8–12 GB | 8–16 GB |
+| **Disco** | **3,1 GB** | `~20–30 GB` | 256 GB | 8–14 GB só p/ modelos | 128 GB |
+| **ISO** | **~2 GB** | `~7 GB` | n/a | n/a | n/a |
+| **Hardware exigido** | Qualquer x86-64 / ARM64 | Qualquer x86-64 | NPU 40+ TOPS | Apple Silicon | Chromebook Plus |
+| **Onde corre a IA** | Nuvem (assinatura) | Nuvem (CLIs) | Nuvem + NPU local | Local + nuvem | Nuvem + Gemini Nano |
+| **Integração** | Spotlight nativo, ficheiros, browser, cron, Podman | Launchers de CLIs | Copilot, Recall | Siri, Writing Tools | Painel lateral Gemini |
+| **Privacidade dos dados** | Ficheiros locais; só o pedido sai | Idem | Recall local | Maioria local | Maioria na nuvem |
+| **Cifra de disco** | Planeado (LUKS) | LUKS por defeito | BitLocker | FileVault | Sim |
+| **Maturidade** | Inicial | Média | Alta | Alta | Alta |
+
+**Leitura honesta:** o AI-OS não compete em polimento nem em maturidade; compete em **quanto hardware é preciso** para ter um sistema com IA integrada. Move o peso da IA para uma assinatura barata na nuvem e deixa a máquina local quase só com o desktop.
+
 ---
 
 ### 2. Galeria do Sistema
@@ -205,6 +225,26 @@ Every component is chosen to maximize **responsiveness, predictability, and low 
 | **AI Backend (`server.py`)** | **57.5 MB** RSS | Local FastAPI (`127.0.0.1:8765`), cron manager, ports, and system state |
 | **Native UI (`spotlight_ui.py`)** | **82.8 MB** RSS | GTK3 + WebKit2GTK (TopBar + Popovers + Spotlight) with zero Electron overhead |
 | **Desktop Stack (`openbox` + `picom` + `dunst` + `nemo-desktop`)** | **78.4 MB** RSS | `17.2 MB` + `4.8 MB` + `10.3 MB` + `46.1 MB` combined |
+
+#### AI-OS vs Other AI-Enabled Systems
+
+> AI-OS values are **measured** on the test VM. Others are **official minimum requirements for AI features** or third-party estimates (marked `~`) — order of magnitude, not a benchmark.
+
+| | **AI-OS Debian** | **Omarchy** | **Windows 11 Copilot+** | **macOS (Apple Intelligence)** | **ChromeOS (Gemini)** |
+|---|---|---|---|---|---|
+| **Base** | Debian 13 stable | Arch (rolling) | Windows | macOS | ChromeOS |
+| **Open source** | Yes | Yes | No | No | Partly |
+| **Min RAM for AI** | **~0.5 GB** (439 MB idle) | `~1.2–1.8 GB` idle | 16 GB | 8–12 GB | 8–16 GB |
+| **Disk** | **3.1 GB** | `~20–30 GB` | 256 GB | 8–14 GB for models only | 128 GB |
+| **ISO** | **~2 GB** | `~7 GB` | n/a | n/a | n/a |
+| **Required hardware** | Any x86-64 / ARM64 | Any x86-64 | NPU 40+ TOPS | Apple Silicon | Chromebook Plus |
+| **Where AI runs** | Cloud (subscription) | Cloud (CLIs) | Cloud + local NPU | Local + cloud | Cloud + Gemini Nano |
+| **Integration** | Native Spotlight, files, browser, cron, Podman | CLI launchers | Copilot, Recall | Siri, Writing Tools | Gemini side panel |
+| **Data privacy** | Local files; only the prompt leaves | Same | Local Recall | Mostly local | Mostly cloud |
+| **Disk encryption** | Planned (LUKS) | LUKS default | BitLocker | FileVault | Yes |
+| **Maturity** | Early | Medium | High | High | High |
+
+**Honest reading:** AI-OS does not compete on polish or maturity; it competes on **how little hardware** an integrated-AI system needs. It moves the AI weight to a cheap cloud subscription and leaves the local machine with little more than the desktop.
 
 ---
 
