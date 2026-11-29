@@ -1894,6 +1894,7 @@ def open_settings_dialog(spotlight):
             opencode_box.hide()
             cli_row.hide()
             api_box.show()
+        dlg.resize(480, 1)
 
     for eid, elbl in (("agy", "AGY"), ("opencode", "OpenCode"), ("openai_api", "API / Ollama")):
         eb = Gtk.Button(label=elbl)
