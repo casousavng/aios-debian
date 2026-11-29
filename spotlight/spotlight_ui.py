@@ -1733,7 +1733,7 @@ def open_settings_dialog(spotlight):
     api_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     preset_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
     presets = [
-        ("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+        ("Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b"),
         ("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.5-flash"),
         ("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
         ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
@@ -1743,7 +1743,7 @@ def open_settings_dialog(spotlight):
     api_url_e.set_text(cfg_now.get("api_base") or "https://api.groq.com/openai/v1")
     api_url_e.set_placeholder_text(t("engine_api_url"))
     api_mod_e = Gtk.Entry()
-    api_mod_e.set_text(cfg_now.get("api_model") or "llama-3.3-70b-versatile")
+    api_mod_e.set_text(cfg_now.get("api_model") or "openai/gpt-oss-20b")
     api_mod_e.set_placeholder_text(t("engine_api_model"))
     for pname, purl, pmod in presets:
         pb = Gtk.Button(label=pname)

@@ -10,10 +10,10 @@ from i18n import get_config
 
 SUPPORTED_ENGINES = ("agy", "opencode", "openai_api")
 DEFAULT_API_BASE = "https://api.groq.com/openai/v1"
-DEFAULT_API_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_API_MODEL = "openai/gpt-oss-20b"
 
 API_PRESETS = {
-    "groq": {"label": "Groq", "api_base": "https://api.groq.com/openai/v1", "api_model": "llama-3.3-70b-versatile"},
+    "groq": {"label": "Groq", "api_base": "https://api.groq.com/openai/v1", "api_model": "openai/gpt-oss-20b"},
     "openrouter": {"label": "OpenRouter", "api_base": "https://openrouter.ai/api/v1", "api_model": "google/gemini-2.5-flash"},
     "openai": {"label": "OpenAI", "api_base": "https://api.openai.com/v1", "api_model": "gpt-4o-mini"},
     "gemini": {"label": "Gemini", "api_base": "https://generativelanguage.googleapis.com/v1beta/openai", "api_model": "gemini-2.5-flash"},
