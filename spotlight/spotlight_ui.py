@@ -2024,6 +2024,7 @@ def open_settings_dialog(spotlight):
             try:
                 req = urllib.request.Request(f"{API_BASE}/api/stt/config", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}, method="POST")
                 urllib.request.urlopen(req, timeout=5).read()
+                GLib.idle_add(lambda: (spotlight._sync_mic_visibility(), False)[1])
             except Exception:
                 pass
         threading.Thread(target=_w, daemon=True).start()
@@ -2821,13 +2822,15 @@ class SpotlightWindow(Gtk.Window):
         self.mic_btn = Gtk.Button()
         self.mic_btn.set_image(Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic", Gtk.IconSize.MENU))
         self.mic_btn.set_valign(Gtk.Align.CENTER)
-        self.mic_btn.set_size_request(32, 28)
-        self.mic_btn.get_style_context().add_class("send-arrow")
+        self.mic_btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.mic_btn.get_style_context().add_class("search-icon")
         self.mic_btn.set_can_focus(False)
+        self.mic_btn.set_no_show_all(True)
         self.mic_btn.set_tooltip_text(t("stt_mic_tip"))
         self._stt_recording = False
         self.mic_btn.connect("clicked", self.toggle_voice_input)
         top_row.pack_start(self.mic_btn, False, False, 0)
+        self._sync_mic_visibility()
 
         self.send_btn = Gtk.Button(label="→")
         self.send_btn.set_valign(Gtk.Align.CENTER)
@@ -4422,6 +4425,20 @@ class SpotlightWindow(Gtk.Window):
     def on_row_activated(self, _, row):
         if row and self.results:
             self.execute_item(self.results[row.get_index()])
+
+    def _sync_mic_visibility(self):
+        def _w():
+            show = False
+            try:
+                res = json.loads(urllib.request.urlopen(f"{API_BASE}/api/stt/config", timeout=3).read().decode())
+                if res.get("stt_mode") == "api":
+                    show = bool(res.get("has_stt_key"))
+                else:
+                    show = bool(res.get("status", {}).get("local_ready"))
+            except Exception:
+                pass
+            GLib.idle_add(lambda: (self.mic_btn.show() if show else self.mic_btn.hide(), False)[1])
+        threading.Thread(target=_w, daemon=True).start()
 
     def toggle_voice_input(self, *_):
         if not getattr(self, "_stt_recording", False):

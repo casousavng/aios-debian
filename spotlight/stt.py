@@ -20,7 +20,9 @@ def get_stt_config() -> dict:
     mode = cfg.get("stt_mode", "api")
     if mode not in ("api", "local"):
         mode = "api"
-    key = (cfg.get("stt_api_key") or cfg.get("api_key") or "").strip()
+    key = (cfg.get("stt_api_key") or "").strip()
+    if not key and (cfg.get("stt_api_base") or DEFAULT_STT_BASE).strip().rstrip("/") == (cfg.get("api_base") or "").strip().rstrip("/"):
+        key = (cfg.get("api_key") or "").strip()
     return {
         "stt_mode": mode,
         "stt_api_base": (cfg.get("stt_api_base") or DEFAULT_STT_BASE).strip(),
